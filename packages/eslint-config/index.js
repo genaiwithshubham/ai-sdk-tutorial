@@ -1,19 +1,32 @@
+const { resolve } = require("node:path");
+
+const project = resolve(process.cwd(), "tsconfig.json");
+
 module.exports = {
+  extends: [
+    "@vercel/style-guide/eslint/node",
+    "@vercel/style-guide/eslint/typescript",
+  ],
+  parserOptions: {
+    project,
+  },
+  globals: {
+    Buffer: true,
+    process: true,
+    global: true,
+  },
   env: {
     node: true,
   },
-  parser: "@typescript-eslint/parser",
-  extends: [
-    "eslint:recommended",
-    "plugin:@typescript-eslint/recommended",
-    "prettier",
-  ],
-  plugins: ["@typescript-eslint"],
-  parserOptions: {
-    sourceType: "module",
-    ecmaVersion: 2020,
+  settings: {
+    "import/resolver": {
+      typescript: {
+        project,
+      },
+    },
   },
+  ignorePatterns: ["node_modules/", "dist/"],
   rules: {
-    "@typescript-eslint/no-non-null-assertion": "off",
+    "import/no-default-export": "off",
   },
 };
