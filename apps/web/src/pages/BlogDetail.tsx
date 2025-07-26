@@ -1,20 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router';
 import { ArrowLeft, Calendar, Clock, User, Sparkles, Search } from 'lucide-react';
 import { mockBlogs } from '../data/mockBlogs';
 import { Loader } from '../components/Loader';
 import { SimilarBlogsSidebar } from '../components/SideBar';
 import { ChatBot } from '../components/ChatBox';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Blog } from '../types';
+import Markdown from 'react-markdown';
 
 export const BlogDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
-    const [summary, setSummary] = useState<string>('');
-    const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [chunks, setChunks] = useState<string[]>([]);
 
-    const blog = mockBlogs.find(b => b.id === id);
+    const { data, isLoading, isError } = useQuery({
+        queryKey: ['blogs', id], queryFn: async () => {
+            const response = await fetch(`http://localhost:3001/api/blogs/${id}`)
+            if (!response.ok) {
+                throw new Error('Network response was not ok')
+            }
+            return response.json()
+        },
+    })
 
-    if (!blog) {
+    const summarizeMutation = useMutation({
+        mutationFn: async (id: string) => {
+            const response = await fetch(`http://localhost:3001/api/blogs/summarize`, {
+                method: "POST",
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ id })
+            })
+            if (!response.ok) {
+                throw new Error('Network response was not ok')
+            }
+            return response.body
+        },
+    })
+
+    useEffect(() => {
+        const execute = async () => {
+            //@ts-expect-error
+            const reader = summarizeMutation.data.getReader();
+            const decoder = new TextDecoder();
+            while (true) {
+                const { done, value } = await reader.read();
+
+                if (done) break;
+
+                const chunk = decoder.decode(value, { stream: true });
+                setChunks(prev => [...prev, chunk]);
+            } 
+        }
+        if(summarizeMutation.data){
+
+            execute()
+        }
+    }, [summarizeMutation.data])
+
+    if (isLoading) return <p>Loading...</p>
+
+    if (isError) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">
@@ -30,12 +78,10 @@ export const BlogDetail: React.FC = () => {
         );
     }
 
+    const blog: Blog = data.data
+
     const generateSummary = async () => {
-        setIsGeneratingSummary(true);
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        setSummary(`This article explores ${blog.title.toLowerCase()}, covering key concepts and practical applications. The author, ${blog.author}, provides insights into modern development practices and shares valuable techniques that can be immediately applied to real-world projects.`);
-        setIsGeneratingSummary(false);
+        summarizeMutation.mutate(id || "")
     };
 
     const findSimilarBlogs = () => {
@@ -95,11 +141,11 @@ export const BlogDetail: React.FC = () => {
                             <div className="flex gap-3 mb-6">
                                 <button
                                     onClick={generateSummary}
-                                    disabled={isGeneratingSummary}
+                                    disabled={summarizeMutation.isPending}
                                     className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <Sparkles size={16} className="mr-2" />
-                                    {isGeneratingSummary ? 'Generating...' : 'Generate Summary'}
+                                    {summarizeMutation.isPending ? 'Generating...' : 'Generate Summary'}
                                 </button>
 
                                 <button
@@ -111,20 +157,21 @@ export const BlogDetail: React.FC = () => {
                                 </button>
                             </div>
 
-                            {isGeneratingSummary && <Loader />}
+                            {summarizeMutation.status == "pending" && <Loader />}
 
-                            {summary && !isGeneratingSummary && (
+                            {summarizeMutation.status == "success" && (
                                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
                                     <h3 className="font-semibold text-blue-900 mb-2">Summary</h3>
-                                    <p className="text-blue-800">{summary}</p>
+                                    <div>
+                                        {chunks.map((chunk, index) => (
+                                            <span key={index}>{chunk}</span>
+                                        ))}
+                                    </div>
                                 </div>
-                            )}
+                             )}
                         </header>
 
-                        <div
-                            className="prose prose-lg max-w-none text-gray-900"
-                            dangerouslySetInnerHTML={{ __html: blog.content }}
-                        />
+                        <div className='prose'><Markdown>{blog.content}</Markdown></div>
                     </article>
                 </div>
             </div>
