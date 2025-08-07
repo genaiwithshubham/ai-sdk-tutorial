@@ -1,7 +1,7 @@
 import React from 'react';
-import { BlogCard } from '../components/BlogCard';
 import { useQuery } from '@tanstack/react-query';
 import { Blog } from '../types';
+import { BlogCard } from '../components/BlogCard';
 
 export const BlogList: React.FC = () => {
   const blogs = useQuery({
