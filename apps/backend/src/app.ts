@@ -3,6 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import blogRoutes from './routes/blogs';
+import aiRoutes from './routes/ai';
+
 
 const app = express();
 
@@ -22,7 +24,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/blogs', blogRoutes);
-
+app.use('/api/ai', aiRoutes);
 // Error handling middleware
 app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error(err.stack);

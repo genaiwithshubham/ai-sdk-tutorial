@@ -4,6 +4,7 @@ import { ArrowLeft, Calendar, Clock, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Blog } from '../types';
 import Markdown from 'react-markdown';
+import { BlogSummary } from '../components/BlogSummary';
 export const BlogDetail: React.FC = () => {
     const { id } = useParams<{ id: string }>();
 
@@ -80,6 +81,7 @@ export const BlogDetail: React.FC = () => {
                                     </span>
                                 ))}
                             </div>
+                            <BlogSummary id={id} />
                         </header>
 
                         <div className='prose'><Markdown>{blog.content}</Markdown></div>
